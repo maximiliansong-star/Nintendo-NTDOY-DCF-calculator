@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nintendo (NTDOY) DCF Calculator</title>
+<style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: auto; padding: 20px; background: #f9f9f9; }
+    h1 { color: #e60012; text-align: center; }
+    input { width: 60px; margin: 5px; padding: 5px; }
+    button { padding: 5px 15px; margin-left: 10px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: right; }
+    th { background-color: #f2f2f2; }
+    #summary { margin-top: 20px; font-weight: bold; }
+    .input-row { margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<h1>Nintendo (NTDOY) DCF Calculator</h1>
+
+<p>Enter projected annual growth rates (2026–2030) as percentages. Click "Calculate" to update DCF and intrinsic price.</p>
+
+<div class="input-row">
+    <label>2026: <input type="number" id="g2026" value="15.56"> %</label>
+    <label>2027: <input type="number" id="g2027" value="15.56"> %</label>
+    <label>2028: <input type="number" id="g2028" value="15.56"> %</label>
+    <label>2029: <input type="number" id="g2029" value="15.56"> %</label>
+    <label>2030: <input type="number" id="g2030" value="15.56"> %</label>
+    <button onclick="calculateDCF()">Calculate</button>
+</div>
+
+<h2>Results</h2>
+<p id="summary"></p>
+
+<table id="fcfTable">
+    <thead>
+        <tr>
+            <th>Year</th>
+            <th>Projected FCF (millions USD)</th>
+            <th>Discounted FCF (millions USD)</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<script>
+function calculateDCF() {
+    const shares = 4690903465;      // Shares outstanding
+    const wacc = 0.0726;            // WACC
+    const terminalGrowth = 0.03;    // Terminal growth rate
+    const fcf2025 = -45.69;         // Last known FCF (2025)
+
+    // Read user input growth rates
+    const growthRates = [
+        parseFloat(document.getElementById("g2026").value)/100,
+        parseFloat(document.getElementById("g2027").value)/100,
+        parseFloat(document.getElementById("g2028").value)/100,
+        parseFloat(document.getElementById("g2029").value)/100,
+        parseFloat(document.getElementById("g2030").value)/100
+    ];
+
+    const years = [2026, 2027, 2028, 2029, 2030];
+    let fcfValues = [];
+    let dfcfValues = [];
+    let prevFcf = fcf2025;
+
+    growthRates.forEach((g, i) => {
+        let fcf = prevFcf * (1 + g);
+        fcfValues.push(fcf);
+        dfcfValues.push(fcf / Math.pow(1 + wacc, i + 1));
+        prevFcf = fcf;
+    });
+
+    const sumDFCF = dfcfValues.reduce((a,b) => a+b, 0);
+    const terminalValue = fcfValues[fcfValues.length - 1] * (1 + terminalGrowth) / (wacc - terminalGrowth);
+    const pvTerminal = terminalValue / Math.pow(1 + wacc, fcfValues.length);
+    const enterpriseValue = sumDFCF + pvTerminal;
+    const equityValue = enterpriseValue; // Nintendo has no debt
+    const intrinsicPrice = equityValue * 1e6 / shares; // Convert from millions to USD
+
+    // Update summary
+    document.getElementById("summary").innerHTML = `
+        Sum of DFCF: ${sumDFCF.toFixed(2)} million USD<br>
+        Terminal Value (PV): ${pvTerminal.toFixed(2)} million USD<br>
+        Enterprise Value: ${enterpriseValue.toFixed(2)} million USD<br>
+        Equity Value: ${equityValue.toFixed(2)} million USD<br>
+        Intrinsic Share Price: <strong>$${intrinsicPrice.toFixed(2)}</strong>
+    `;
+
+    // Update table
+    const tbody = document.querySelector("#fcfTable tbody");
+    tbody.innerHTML = "";
+    for (let i = 0; i < years.length; i++) {
+        tbody.innerHTML += `<tr>
+            <td>${years[i]}</td>
+            <td>${fcfValues[i].toFixed(2)}</td>
+            <td>${dfcfValues[i].toFixed(2)}</td>
+        </tr>`;
+    }
+}
+</script>
+
+</body>
+</html>
